@@ -53,6 +53,38 @@ def pale(rgb):
     return b > 180 and r > 130
 
 
+def ramp(stops, n):
+    """A colour ramp of n entries over hex stops, as pond.lua builds it."""
+    out = []
+    for i in range(n):
+        f = i / (n - 1) * (len(stops) - 1)
+        k = min(int(f), len(stops) - 2)
+        a, b = stops[k], stops[k + 1]
+        out.append(tuple(int(int(a[j:j + 2], 16) + (int(b[j:j + 2], 16) - int(a[j:j + 2], 16)) * (f - k) + 0.5)
+                         for j in (1, 3, 5)))
+    return out
+
+
+def rgb565(rgb):
+    r, g, b = rgb
+    return r >> 3, g >> 2, b >> 3
+
+
+# The colours only the dived koi (MOSS) and the rain (RAIN) use: their ramps
+# in pond.lua, compared as the RGB565 the screen holds. No other ramp shares
+# one of these entries.
+MOSS = {rgb565(c) for c in ramp(["#0e1e12", "#1a3220", "#2a4a2c", "#3e6238"], 8)}
+RAIN = {rgb565(c) for c in ramp(["#2a4656", "#4c7286", "#7ea4b8", "#b8d4e2", "#e4f2f8"], 8)}
+
+
+def moss(rgb):
+    return rgb565(rgb) in MOSS
+
+
+def rain(rgb):
+    return rgb565(rgb) in RAIN
+
+
 def any_pixel_near(img, centre, pred, reach=12):
     cx, cy = centre
     return any(pred(img.getpixel((x, y)))
@@ -148,6 +180,9 @@ def test_koi_is_where_progress_says(show):
 def test_long_break_has_rain_and_no_orange_koi(show):
     img = show(LONG)
     assert not pixels_in(img, (0, 0, 319, 319), orange), "the koi has not dived"
+    # The dived koi: a moss shape low in the water, around cell (28, 30).
+    dived = pixels_in(img, cell_box(28, 30, 6), moss)
+    assert len(dived) > 100, f"only {len(dived)} moss pixels: no dived koi"
     # Rain everywhere: pale pixels in most 40 px tiles (without rain, the
     # ripple marks make about a third), leaving out the middle
     # (label and digits) and the corner lotuses, whose petals are pale too.
@@ -165,6 +200,17 @@ def test_long_break_has_rain_and_no_orange_koi(show):
             if any(kept(x, y) for x, y in pixels_in(img, (tx, ty, tx + 39, ty + 39), pale)):
                 wet += 1
     assert wet >= 0.6 * tiles, f"rain in only {wet} of {tiles} tiles"
+
+
+def test_short_break_has_drizzle_and_a_resting_koi(show):
+    img = show(SHORT)
+    # Drizzle all over (RAIN's colours, which the short break uses for
+    # nothing else), in many cells.
+    cells = {(x // 5, y // 8) for x, y in pixels_in(img, (0, 0, 319, 319), rain)}
+    assert len(cells) >= 10, f"drizzle in only {len(cells)} cells"
+    # The koi rests by the pad nearest 3 o'clock: its head near cell (54.6,
+    # 17), its body trailing up and to the left.
+    assert pixels_in(img, cell_box(53, 15, 4), orange), "no resting koi"
 
 
 def _quiet(s):

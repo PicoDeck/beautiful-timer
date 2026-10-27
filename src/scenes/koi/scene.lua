@@ -26,8 +26,6 @@ local COLS, ROWS = 64, 40
 local LABEL_ROW, HINT_ROW = 13, 23
 local DIGITS_X, DIGITS_Y = 160, 124
 local BLINK_S = 1.6 -- the paused digits' blink period
-local FLASH_S = 0.5 -- a new bloom's flash
-local CLOSE_S = 1   -- the lotuses closing after the long break
 local REST = 0.22   -- the short break's resting spot on the lap, by the pad nearest 3 o'clock
 local DIM = { short = 0.04, long = 0.09 } -- the pond darkens for the weather
 local WEATHER = { short = "drizzle", long = "rain" }
@@ -50,6 +48,7 @@ function Scene.new(pc, app_dir)
     local self = setmetatable({ disp = disp, grid = grid, pond = pond, col = pond.col }, Scene)
     -- the koi's clock, which stops while paused; its options, reused
     self.swim_t, self.koi = 0, {}
+    self.blooms = Lotus.transitions()
     self.frogs = Frogs.new(pond)
     self.shadow = disp.rgb(2, 8, 12)
     self.digits = {}
@@ -77,26 +76,13 @@ function Scene:digit_colour(view, t_s)
     return self.disp.rgb(floor(rgb[1] * f), floor(rgb[2] * f), floor(rgb[3] * f))
 end
 
--- The corner lotuses: a new bloom flashes, and after the long break they
--- close back to buds a stage at a time.
+-- The corner lotuses, with their transitions.
 function Scene:lotuses(view, dt_s)
-    local closing
-    if self.closing then
-        self.closing = self.closing + dt_s
-        closing = 3 - floor(4 * self.closing / CLOSE_S)
-        if closing < 0 then self.closing = nil end
-    end
-    local glow = 0
-    if self.flash then
-        self.flash.age = self.flash.age + dt_s
-        glow = 1 - self.flash.age / FLASH_S
-        if glow <= 0 then self.flash = nil end
-    end
+    local blooms = self.blooms
+    blooms:update(dt_s)
     for i, c in ipairs(self.pond.corners) do
-        local stage = Lotus.corner_stage(view, i)
-        if closing and closing > stage then stage = closing end
-        Lotus.draw(self.grid, self.col, c.x, c.y, stage,
-            self.flash and self.flash.corner == i and glow or 0)
+        local stage = blooms:stage(Lotus.corner_stage(view, i))
+        Lotus.draw(self.grid, self.col, c.x, c.y, stage, blooms:glow(i))
     end
 end
 
@@ -117,12 +103,12 @@ function Scene:frame(view, t_s, dt_s)
     if phase == "focus" then Fish.wake(g, col, view.progress) end
     self:lotuses(view, dt_s)
     self.frogs:update(dt_s)
-    self.frogs:draw(g, col)
     if phase == "long" then
-        -- the rain falls over the dived koi
+        -- the frogs shelter from the rain, which falls over the dived koi
         self:draw_koi(view, dt_s)
         Weather.draw(g, col, WEATHER[phase], t_s)
     else
+        self.frogs:draw(g, col)
         if WEATHER[phase] then Weather.draw(g, col, WEATHER[phase], t_s) end
         self:draw_koi(view, dt_s)
     end
@@ -134,17 +120,9 @@ function Scene:frame(view, t_s, dt_s)
         self:digit_colour(view, t_s), self.shadow)
 end
 
--- Transitions: a finished sprint's lotus snaps into bloom with a flash; the
--- long break's end closes all four over a second; a restart closes them at
--- once.
-function Scene:event(ev, view)
-    if ev.type == "focus_done" then
-        self.flash = { corner = ev.sprint, age = 0 }
-    elseif ev.type == "break_done" and ev.long then
-        self.flash, self.closing = nil, 0
-    elseif ev.type == "restarted" then
-        self.flash, self.closing = nil, nil
-    end
-end
+-- Transitions (lotus.lua): a finished sprint's lotus snaps into bloom with
+-- a flash; the long break's end closes all four over a second; a restart
+-- closes them at once.
+function Scene:event(ev, view) self.blooms:event(ev) end
 
 return Scene

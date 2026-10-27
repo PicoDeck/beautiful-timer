@@ -53,8 +53,9 @@ return {
     T.near(Fish.angle(0), -math.pi / 2, EPS)
     T.near(Fish.angle(0.5), math.pi / 2, EPS)
   end,
-  -- The drawn head (the cream nose) wiggles and drifts, but never more than
-  -- 1.5 cells (plus a cell's rounding) from the true spot, all round the lap.
+  -- The drawn head (the cream nose) wiggles and drifts, but its cell's
+  -- centre is never more than 1.5 cells (plus half a cell, as the spot falls
+  -- anywhere in a cell) from the true spot, all round the lap.
   test_drawn_head_stays_near_the_true_spot = function()
     for p = 0, 0.95, 0.05 do
         local x, y = Fish.at(p)
@@ -65,7 +66,7 @@ return {
             local nose = ({ left = "<", right = ">", up = "^", down = "v" })[Fish.facing(p)]
             local hx, hy = g:find(nose, col("CREAM", 1))
             T.ok(hx, string.format("no nose at progress %.2f, t %.1f", p, i * 0.1))
-            T.ok(math.abs(hx - x) <= 2 and math.abs(hy - y) <= 2, string.format(
+            T.ok(math.abs(hx + 0.5 - x) <= 2 and math.abs(hy + 0.5 - y) <= 2, string.format(
                 "progress %.2f: nose at (%d, %d), true spot (%.1f, %.1f)", p, hx, hy, x, y))
             moved = moved or (seen and seen ~= hy * 1000 + hx)
             seen = hy * 1000 + hx

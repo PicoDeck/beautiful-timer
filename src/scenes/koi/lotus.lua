@@ -20,6 +20,58 @@ function Lotus.corner_stage(view, i)
     return 0
 end
 
+-- Transitions: a finished sprint's lotus flashes for FLASH_S as it snaps
+-- into bloom; after the long break all four close a stage at a time over
+-- CLOSE_S.
+Lotus.FLASH_S, Lotus.CLOSE_S = 0.5, 1
+
+-- The flash's glow `age` seconds in: 1 fading to 0 at FLASH_S.
+function Lotus.glow(age) return math.max(0, 1 - age / Lotus.FLASH_S) end
+
+-- The closing lotuses' stage `age` seconds in: 3, 2, 1, then 0, a quarter
+-- of CLOSE_S each.
+function Lotus.closing_stage(age) return math.max(0, 3 - math.floor(4 * age / Lotus.CLOSE_S)) end
+
+local Transitions = {}
+Transitions.__index = Transitions
+
+-- The corners' transitions in play, fed timer events and frame times.
+function Lotus.transitions() return setmetatable({}, Transitions) end
+
+function Transitions:event(ev)
+    if ev.type == "focus_done" then
+        self.flash, self.flash_age = ev.sprint, 0
+    elseif ev.type == "break_done" and ev.long then
+        self.flash, self.closing_age = nil, 0
+    elseif ev.type == "restarted" then
+        self.flash, self.closing_age = nil, nil
+    end
+end
+
+-- Ages the transitions by dt_s, ending those that are over.
+function Transitions:update(dt_s)
+    if self.flash then
+        self.flash_age = self.flash_age + dt_s
+        if self.flash_age >= Lotus.FLASH_S then self.flash = nil end
+    end
+    if self.closing_age then
+        self.closing_age = self.closing_age + dt_s
+        if self.closing_age >= Lotus.CLOSE_S then self.closing_age = nil end
+    end
+end
+
+-- The stage to show where the view says `stage`: while they close, the
+-- lotuses are still partly open.
+function Transitions:stage(stage)
+    if self.closing_age then return math.max(stage, Lotus.closing_stage(self.closing_age)) end
+    return stage
+end
+
+-- Corner i's glow: its flash's, or 0.
+function Transitions:glow(i)
+    return self.flash == i and Lotus.glow(self.flash_age) or 0
+end
+
 -- Art for each stage; the "@" sits on the pad's centre cell.
 local ART = {
     [0] = { "", "   ^", "  (@)" },
