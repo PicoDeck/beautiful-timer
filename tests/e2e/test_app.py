@@ -187,8 +187,11 @@ def test_pause_on_exit_resumes_paused(sim):
     s.step_time(5 * 60 * 1000)
     settle(s)
     tap(s, "esc", "BT:EXIT pause")
+    # Time away does not count: the clock moves on while the app is closed.
+    s.wait_for_exit(timeout=15)
+    s.step_time(10 * 60 * 1000)
     ready = relaunch(s)
-    # 5 minutes plus the few frames settle() stepped (40 ms each).
+    # 20:00 less the few 40 ms frames settle() stepped before Esc (at most 5).
     assert ready.startswith("BT:READY phase=focus paused=true remaining=")
-    assert 1199000 <= int(ready.rsplit("=", 1)[1]) <= 1200000, ready
+    assert 1199800 <= int(ready.rsplit("=", 1)[1]) <= 1200000, ready
     tap(s, "enter", "BT:EVENT resumed")

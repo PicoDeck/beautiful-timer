@@ -63,7 +63,12 @@ function App.new(pc, app_id, app_dir)
         pc.ui.toast(FALLBACK_TOAST)
     end
 
-    local sample, err = pc.sound.sample(app_dir .. "/assets/bell.wav")
+    local sample, err
+    if pc.sound then
+        sample, err = pc.sound.sample(app_dir .. "/assets/bell.wav")
+    else
+        err = "no audio"
+    end
     if sample then
         self.chime = Chime.new(sample)
     else
@@ -98,8 +103,12 @@ end
 
 function App:save(now)
     self:advance(now)
-    self.session:save(self.timer:snapshot(now))
-    self.last_save = now
+    local ok, saved = pcall(self.session.save, self.session, self.timer:snapshot(now))
+    if ok and saved then
+        self.last_save = now
+    else
+        self.log("BT:SAVEFAIL")
+    end
 end
 
 function App:on_change(key, value)
@@ -146,55 +155,60 @@ function App:leave(now)
     self.log("BT:EXIT " .. self.settings.on_exit)
 end
 
-function App:run()
+-- One frame at time `now` (without the pacing sleep). Returns true when the
+-- app should exit.
+function App:step(now)
     local pc = self.pc
-    local sys, input, disp = pc.sys, pc.input, pc.display
-    local start = sys.getTimeMs()
-    local last, last_idle = start, start
-    self.last_save = start
-    local ready = false
+    local sys, input = pc.sys, pc.input
+    if not self.start then
+        self.start, self.last, self.last_idle, self.last_save = now, now, now, now
+    end
+    input.update()
+    self:advance(now)
 
+    local leaving = false
+    while true do
+        local ev = input.pollEvent()
+        if not ev then break end
+        local action = Keys.action_for(ev, self.btn)
+        if action and not leaving then
+            leaving = self:apply(action, now)
+        end
+    end
+    if leaving then
+        self:leave(now)
+        return true
+    end
+
+    if self.settings.on_exit == "pause" and self.timer.phase ~= "waiting"
+        and not self.timer.paused and now - self.last_save >= SAVE_EVERY_MS then
+        self:save(now)
+    end
+    if self.chime then self.chime:update(now) end
+
+    local view = self.timer:view(now)
+    view.hint = Keys.HINT[self.confirm:armed(now)]
+    self.scene:frame(view, (now - self.start) / 1000, (now - self.last) / 1000)
+    self.last = now
+    pc.display.flush()
+
+    if not self.ready then
+        self.ready = true
+        self.log(string.format("BT:READY phase=%s paused=%s remaining=%d",
+            view.phase, tostring(view.paused), view.remaining_ms))
+    end
+    if now - self.last_idle >= IDLE_EVERY_MS then
+        sys.resetIdleTimer()
+        self.last_idle = now
+    end
+    return false
+end
+
+function App:run()
+    local sys = self.pc.sys
     while true do
         local frame_start = sys.getTimeMs()
-        local now = frame_start
-        input.update()
-        self:advance(now)
-
-        local leaving = false
-        while true do
-            local ev = input.pollEvent()
-            if not ev then break end
-            local action = Keys.action_for(ev, self.btn)
-            if action and not leaving then
-                leaving = self:apply(action, now)
-            end
-        end
-        if leaving then
-            self:leave(now)
-            return
-        end
-
-        if self.settings.on_exit == "pause" and self.timer.phase ~= "waiting"
-            and not self.timer.paused and now - self.last_save >= SAVE_EVERY_MS then
-            self:save(now)
-        end
-        if self.chime then self.chime:update(now) end
-
-        local view = self.timer:view(now)
-        view.hint = Keys.HINT[self.confirm:armed(now)]
-        self.scene:frame(view, (now - start) / 1000, (now - last) / 1000)
-        last = now
-        disp.flush()
-
-        if not ready then
-            ready = true
-            self.log(string.format("BT:READY phase=%s paused=%s remaining=%d",
-                view.phase, tostring(view.paused), view.remaining_ms))
-        end
-        if now - last_idle >= IDLE_EVERY_MS then
-            sys.resetIdleTimer()
-            last_idle = now
-        end
+        if self:step(frame_start) then return end
         sys.sleep(math.max(1, FRAME_MS - (sys.getTimeMs() - frame_start)))
     end
 end
