@@ -103,6 +103,46 @@ return {
     if math.maxinteger == 2147483647 then T.ok(now < 0) end
     T.eq(t:view(now).remaining_ms, 25 * MIN - 61000)
   end,
+  -- Entered 100 s before getTimeMs wraps, focus runs its full length across
+  -- the wrap: no event part-way, focus_done exactly at the true end.
+  test_update_across_the_32bit_wrap = function()
+    local s = 2147483647 - 100000
+    local t, wrapped = Timer.new(L), false
+    t:enter(s)
+    for d = 0, 25 * MIN - 1, 997 do
+      local now = s + d
+      if now < 0 then wrapped = true end
+      T.eq(#t:update(now), 0, "event at +" .. d)
+    end
+    for _, d in ipairs({ 100000, 100001, 25 * MIN - 1 }) do  -- the wrap, and 1 ms short
+      T.eq(#t:update(s + d), 0, "event at +" .. d)
+    end
+    if math.maxinteger == 2147483647 then T.ok(wrapped, "the clock wrapped") end
+    local evs = t:update(s + 25 * MIN)
+    T.eq(types(evs), "focus_done"); T.eq(evs[1].skipped, false)
+    local v = t:view(s + 25 * MIN)
+    T.eq(v.phase, "short"); T.eq(v.remaining_ms, 5 * MIN)
+    T.eq(#t:update(s + 30 * MIN - 1), 0)
+    T.eq(types(t:update(s + 30 * MIN)), "break_done")
+  end,
+  test_restore_rejects_a_non_integer_field = function()
+    local good = { v = 1, phase = "focus", sprint = 2, bloomed = 1, elapsed_ms = 1000, length_ms = 25 * MIN }
+    T.ok(Timer.restore(good, L), "the good one restores")
+    for _, f in ipairs({ "elapsed_ms", "length_ms", "sprint", "bloomed" }) do
+      local bad = {}
+      for k, v in pairs(good) do bad[k] = v end
+      bad[f] = f == "elapsed_ms" and 1.5 or bad[f] + 0.5
+      local r, err = Timer.restore(bad, L)
+      T.eq(r, nil, f); T.eq(err, "fields must be integers", f)
+    end
+  end,
+  test_restore_rejects_a_short_break_after_sprint_4 = function()
+    local r, err = Timer.restore({ v = 1, phase = "short", sprint = 4, bloomed = 4,
+      elapsed_ms = 0, length_ms = 5 * MIN }, L)
+    T.eq(r, nil); T.eq(err, "inconsistent bloomed")
+    T.ok(Timer.restore({ v = 1, phase = "short", sprint = 3, bloomed = 3,
+      elapsed_ms = 0, length_ms = 5 * MIN }, L), "sprint 3's break restores")
+  end,
   test_clock_text = function()
     T.eq(Timer.clock_text(25 * MIN), "25:00"); T.eq(Timer.clock_text(25 * MIN - 1), "25:00")
     T.eq(Timer.clock_text(25 * MIN - 1000), "24:59"); T.eq(Timer.clock_text(1), "00:01")
