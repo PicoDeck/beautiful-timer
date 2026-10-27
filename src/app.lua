@@ -78,6 +78,7 @@ function App.new(pc, app_id, app_dir)
     local Scene = require("src.scenes." .. App.SCENE .. ".scene")
     self.scene = Scene.new(pc, app_dir)
     self.confirm = Keys.new(CONFIRM_MS)
+    self.keys = Keys.new_filter()
     self.btn = { ENTER = pc.input.BTN_ENTER, ESC = pc.input.BTN_ESC }
     return self
 end
@@ -170,7 +171,7 @@ function App:step(now)
     while true do
         local ev = input.pollEvent()
         if not ev then break end
-        local action = Keys.action_for(ev, self.btn)
+        local action = self.keys:action_for(ev, self.btn)
         if action and not leaving then
             leaving = self:apply(action, now)
         end

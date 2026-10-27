@@ -75,7 +75,16 @@ local function world_step(w, dt)
     return w.app:step(w.now)
 end
 
-local function key(w, k) w.keys[#w.keys + 1] = k end
+-- Queues one raw event.
+local function raw(w, ev) w.keys[#w.keys + 1] = ev end
+-- A tap: the key's down, then its up, as the keyboard sends them.
+local function key(w, k)
+    raw(w, k)
+    local up = {}
+    for f, v in pairs(k) do up[f] = v end
+    up.type = "up"
+    raw(w, up)
+end
 local function count(w, prefix)
     local n = 0
     for _, l in ipairs(w.logs) do if l:sub(1, #prefix) == prefix then n = n + 1 end end
@@ -150,10 +159,40 @@ return {
   test_held_key_repeats_do_not_press = function()
     local w = world()
     world_step(w)
-    key(w, { type = "down", key = 115 })
-    key(w, { type = "down", key = 115, ["repeat"] = true })
+    raw(w, { type = "down", key = 115 })
+    raw(w, { type = "down", key = 115, ["repeat"] = true })
     world_step(w)
     T.eq(count(w, "BT:HINT skip"), 1)
+  end,
+  -- The real keyboard: a held S repeats as plain downs every 100 ms, with
+  -- no up until it is released.
+  test_held_s_on_the_real_keyboard_hints_but_never_skips = function()
+    local w = world()
+    world_step(w)
+    key(w, { type = "down", button = ENTER })
+    world_step(w)
+    for _ = 1, 10 do                    -- about 1 s held, 3 frames per repeat
+      raw(w, { type = "down", key = 115 })
+      world_step(w); world_step(w); world_step(w)
+    end
+    T.eq(count(w, "BT:HINT skip"), 1)
+    T.eq(count(w, "BT:EVENT focus_done"), 0)
+    T.eq(w.frames[#w.frames].view.phase, "focus")
+    T.eq(w.frames[#w.frames].view.hint, "press S again to skip")
+    raw(w, { type = "up", key = 115 })
+    raw(w, { type = "down", key = 115 })
+    world_step(w)
+    T.eq(count(w, "BT:EVENT focus_done"), 1, "a fresh press confirms")
+  end,
+  test_held_enter_on_the_real_keyboard_toggles_once = function()
+    local w = world()
+    world_step(w)
+    for _ = 1, 10 do
+      raw(w, { type = "down", key = 10, button = ENTER })
+      world_step(w); world_step(w); world_step(w)
+    end
+    T.eq(count(w, "BT:EVENT began"), 1)
+    T.eq(count(w, "BT:EVENT paused"), 0)
   end,
   test_time_for_the_scene_is_since_start = function()
     local w = world()
