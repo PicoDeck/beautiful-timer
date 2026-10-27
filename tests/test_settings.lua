@@ -62,4 +62,15 @@ return {
   test_register_without_addMenuOption = function()
     T.eq(Settings.register({}, Settings.load(fake{}), function() end), false)
   end,
+  test_short_break_options = function()
+    local sys = fake_sys()
+    Settings.register(sys, Settings.load(fake{}), function() end)
+    local o = sys.calls[2].options
+    T.eq(#o, 8)
+    T.eq(table.concat(o, ","), "3 min,4 min,5 min,6 min,7 min,8 min,10 min,15 min")
+    T.eq(sys.calls[2].current, "5 min")
+  end,
+  test_short_break_4_is_valid = function()
+    T.eq(Settings.load(fake{ short_min = 4 }).short, 4)
+  end,
 }

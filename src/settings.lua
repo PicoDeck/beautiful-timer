@@ -10,7 +10,7 @@ end
 
 Settings.ROWS = {
     minutes_row("focus", "Focus", { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90 }, 25),
-    minutes_row("short", "Short break", { 3, 5, 7, 10, 15 }, 5),
+    minutes_row("short", "Short break", { 3, 4, 5, 6, 7, 8, 10, 15 }, 5),
     minutes_row("long", "Long break", { 10, 15, 20, 25, 30, 45, 60 }, 15),
     { key = "on_exit", label = "On exit", choices = { "End session", "Pause" },
       values = { "end", "pause" }, default = "end" },
