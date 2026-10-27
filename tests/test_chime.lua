@@ -148,4 +148,18 @@ return {
     local size = string.unpack("<I4", d, 41)
     T.ok(size <= 65536); T.eq(size, #d - 44)
   end,
+  -- The last 50 ms (800 samples) fade linearly to silence: no click.
+  test_bell_wav_tail_fades_out = function()
+    local f = assert(io.open("assets/bell.wav", "rb")); local d = f:read("a"); f:close()
+    local n = (#d - 44) // 2
+    local function sample(i) return (string.unpack("<i2", d, 45 + 2 * i)) end
+    T.eq(sample(n - 1), 0, "the last sample")
+    for k = 0, 800 do
+      local v = sample(n - 1 - k)
+      T.ok(math.abs(v) <= 32767 * k / 800 + 1, string.format("%d at %d from the end", v, k))
+    end
+    local loud = 0
+    for k = 801, 1600 do loud = math.max(loud, math.abs(sample(n - 1 - k))) end
+    T.ok(loud > 100, "still ringing before the fade: " .. loud)
+  end,
 }
