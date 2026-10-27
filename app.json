@@ -1,1 +1,14 @@
-{ "id": "net.picodeck.beautifultimer", "name": "Beautiful Timer", "description": "A Pomodoro timer in a koi pond at night", "version": "0.1.0", "author": "PicoDeck", "category": "tools", "requirements": ["audio"] }
+{
+    "id": "net.picodeck.beautifultimer",
+    "name": "Beautiful Timer",
+    "description": "A Pomodoro timer in a koi pond at night",
+    "version": "0.1.0",
+    "author": "PicoDeck",
+    "category": "tools",
+    "requirements": ["audio"],
+    "min_firmware": "0.6.0",
+    "dirname": "beautiful-timer",
+    "homepage": "https://github.com/PicoDeck/beautiful-timer",
+    "screenshots": ["docs/screenshots/focus.png", "docs/screenshots/break.png"],
+    "keywords": ["pomodoro", "timer", "focus"]
+}
