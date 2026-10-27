@@ -187,7 +187,8 @@ function App:step(now)
 
     local view = self.timer:view(now)
     view.hint = Keys.HINT[self.confirm:armed(now)]
-    self.scene:frame(view, (now - self.start) / 1000, (now - self.last) / 1000)
+    local dt_ms = now - self.last
+    self.scene:frame(view, (now - self.start) / 1000, dt_ms / 1000, dt_ms)
     self.last = now
     pc.display.flush()
 

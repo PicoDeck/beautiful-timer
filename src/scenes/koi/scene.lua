@@ -6,8 +6,9 @@
 --
 -- Every scene in src/scenes/<name>/scene.lua has this interface:
 --   Scene.new(pc, app_dir) -> scene
---   scene:frame(view, t_s, dt_s)  draws the screen (no flush)
---   scene:event(ev, view)         a timer event, for transitions
+--   scene:frame(view, t_s, dt_s, dt_ms)  draws the screen (no flush); dt_ms
+--                                        is the step as integer ms
+--   scene:event(ev, view)                a timer event, for transitions
 
 local Pond = require("src.scenes.koi.pond")
 local Lotus = require("src.scenes.koi.lotus")
@@ -29,6 +30,11 @@ local BLINK_S = 1.6 -- the paused digits' blink period
 local REST = 0.22   -- the short break's resting spot on the lap, by the pad nearest 3 o'clock
 local DIM = { short = 0.04, long = 0.09 } -- the pond darkens for the weather
 local WEATHER = { short = "drizzle", long = "rain" }
+-- The koi's clock is integer ms, wrapped hourly so its seconds stay exact
+-- in single-precision floats. Its swimming moves repeat exactly every
+-- 3600 s; at the wrap a resting koi may step a cell, and a bubble may come
+-- early or go.
+Scene.KOI_WRAP_MS = 3600 * 1000
 
 -- Per phase: the digits' colour, and the ramp and levels of label and hint.
 local LOOK = {
@@ -46,8 +52,8 @@ function Scene.new(pc, app_dir)
     local grid = pc.chargrid.new(COLS, ROWS, font)
     local pond = Pond.new(grid, pc)
     local self = setmetatable({ disp = disp, grid = grid, pond = pond, col = pond.col }, Scene)
-    -- the koi's clock, which stops while paused; its options, reused
-    self.swim_t, self.koi = 0, {}
+    -- the koi's clock (integer ms), which stops while paused; its options, reused
+    self.swim_ms, self.koi = 0, {}
     self.blooms = Lotus.transitions()
     self.frogs = Frogs.new(pond)
     self.shadow = disp.rgb(2, 8, 12)
@@ -88,15 +94,15 @@ end
 
 -- The koi: swimming its lap in focus, resting by a pad on the short break,
 -- dived on the long one, waiting at 12 o'clock. Paused, it holds still.
-function Scene:draw_koi(view, dt_s)
+function Scene:draw_koi(view, dt_ms)
     local phase, koi = view.phase, self.koi
-    if not view.paused then self.swim_t = self.swim_t + dt_s end
+    if not view.paused then self.swim_ms = (self.swim_ms + dt_ms) % Scene.KOI_WRAP_MS end
     koi.still, koi.resting, koi.dived = view.paused, phase ~= "focus", phase == "long"
     local progress = phase == "focus" and view.progress or phase == "short" and REST or 0
-    Fish.draw(self.grid, self.col, progress, self.swim_t, koi)
+    Fish.draw(self.grid, self.col, progress, self.swim_ms / 1000, koi)
 end
 
-function Scene:frame(view, t_s, dt_s)
+function Scene:frame(view, t_s, dt_s, dt_ms)
     local g, col, phase = self.grid, self.col, view.phase
     local look = LOOK[phase]
     self.pond:draw(t_s, DIM[phase] or 0)
@@ -105,12 +111,12 @@ function Scene:frame(view, t_s, dt_s)
     self.frogs:update(dt_s)
     if phase == "long" then
         -- the frogs shelter from the rain, which falls over the dived koi
-        self:draw_koi(view, dt_s)
+        self:draw_koi(view, dt_ms)
         Weather.draw(g, col, WEATHER[phase], t_s)
     else
         self.frogs:draw(g, col)
         if WEATHER[phase] then Weather.draw(g, col, WEATHER[phase], t_s) end
-        self:draw_koi(view, dt_s)
+        self:draw_koi(view, dt_ms)
     end
     centred(g, LABEL_ROW, label(view), col(look.ramp, look.label))
     local hint = view.hint or (phase == "waiting" and WAITING_HINT or nil)

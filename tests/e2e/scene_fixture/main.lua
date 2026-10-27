@@ -20,7 +20,7 @@ while true do
     if pressed & input.BTN_ESC ~= 0 then return end
     if pressed & input.BTN_ENTER ~= 0 then view = load_view() end
     local now = sys.getTimeMs()
-    scene:frame(view, now / 1000, (now - last) / 1000)
+    scene:frame(view, now / 1000, (now - last) / 1000, now - last)
     last = now
     disp.flush()
     if not ready then

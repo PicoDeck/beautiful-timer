@@ -100,4 +100,48 @@ return {
         T.eq(count(g, "o"), 1, "o glyphs at t " .. i * 0.05)
     end
   end,
+  -- The scene's koi clock is integer ms, wrapped hourly, so the seconds the
+  -- koi is drawn at stay exact in single-precision floats however long the
+  -- app runs (a float clock adding 33 ms steps stalls after ~292 h).
+  test_koi_clock_is_integer_ms_and_wraps_hourly = function()
+    local Scene = require("src.scenes.koi.scene")
+    local real, seen = Fish.draw, {}
+    Fish.draw = function(_, _, _, t_s) seen[#seen + 1] = t_s end
+    local ok, err = pcall(function()
+        local sc = setmetatable({ koi = {}, swim_ms = 0, grid = fake_grid(), col = col }, Scene)
+        local run = { phase = "focus", paused = false, progress = 0.3 }
+        for _ = 1, 1000 do sc:draw_koi(run, 33) end
+        T.eq(sc.swim_ms, 33000); T.eq(math.type(sc.swim_ms), "integer")
+        T.near(seen[#seen], 33, 1e-9)
+        sc:draw_koi({ phase = "short", paused = true, progress = 1 }, 5000)
+        T.eq(sc.swim_ms, 33000, "paused, it holds still")
+        T.near(seen[#seen], 33, 1e-9)
+        T.eq(Scene.KOI_WRAP_MS, 3600 * 1000)
+        sc.swim_ms = Scene.KOI_WRAP_MS - 10
+        sc:draw_koi(run, 33)
+        T.eq(sc.swim_ms, 23); T.eq(math.type(sc.swim_ms), "integer")
+        T.near(seen[#seen], 0.023, 1e-6)
+    end)
+    Fish.draw = real
+    if not ok then error(err, 0) end
+  end,
+  -- Why an hour: the swimming koi's moves (drift, wiggle, tail) repeat
+  -- exactly every 3600 s, so the wrap doesn't show while it swims.
+  test_the_swimming_koi_is_the_same_an_hour_on = function()
+    for _, t in ipairs({ 0, 1.25, 17.5, 123.4, 2999.9 }) do
+        for _, p in ipairs({ 0, 0.13, 0.3, 0.62, 0.9 }) do
+            local a, b = fake_grid(), fake_grid()
+            Fish.draw(a, col, p, t, { still = true })
+            Fish.draw(b, col, p, t + 3600, { still = true })
+            local n = 0
+            for k, v in pairs(a.cells) do
+                n = n + 1
+                T.eq(b.cells[k], v, string.format("cell %d at t %s, p %s", k, t, p))
+                T.eq(b.fgs[k], a.fgs[k], "fg")
+            end
+            for _ in pairs(b.cells) do n = n - 1 end
+            T.eq(n, 0, "the same cells")
+        end
+    end
+  end,
 }

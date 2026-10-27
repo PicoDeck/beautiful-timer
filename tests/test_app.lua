@@ -69,8 +69,8 @@ local function world(opts)
         package.loaded["src.scenes.koi.scene"] = {
             new = function()
                 return {
-                    frame = function(_, view, t_s, dt_s)
-                        w.frames[#w.frames + 1] = { view = view, t_s = t_s, dt_s = dt_s }
+                    frame = function(_, view, t_s, dt_s, dt_ms)
+                        w.frames[#w.frames + 1] = { view = view, t_s = t_s, dt_s = dt_s, dt_ms = dt_ms }
                     end,
                     event = function(_, ev) w.events[#w.events + 1] = ev.type end,
                 }
@@ -227,6 +227,8 @@ return {
     world_step(w, 1500)
     T.near(w.frames[2].t_s, 1.5, 1e-9)
     T.near(w.frames[2].dt_s, 1.5, 1e-9)
+    T.eq(w.frames[2].dt_ms, 1500); T.eq(math.type(w.frames[2].dt_ms), "integer")
+    T.eq(w.frames[1].dt_ms, 0)
   end,
   test_ready_is_logged_once_after_the_first_frame = function()
     local w = world()
