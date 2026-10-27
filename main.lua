@@ -1,6 +1,7 @@
 -- Beautiful Timer: a Pomodoro timer in a koi pond at night.
-if not require then
-    picocalc.ui.splash("Beautiful Timer needs a newer PicoDeck", "Update the firmware to 0.5.0 or later")
+-- It needs require and picocalc.chargrid, which older firmware lacks.
+if not require or not picocalc.chargrid then
+    picocalc.ui.splash("Beautiful Timer needs a newer PicoDeck", "Update the firmware")
     picocalc.sys.sleep(3000)
     return
 end
