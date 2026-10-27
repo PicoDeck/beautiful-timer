@@ -70,10 +70,9 @@ function App.new(pc, app_id, app_dir)
         err = "no audio"
     end
     if sample then
-        self.chime = Chime.new(sample)
-    else
-        self.log("BT:NOSOUND " .. tostring(err))
+        self.chime, err = Chime.new(function() return pc.sound.sampleplayer(sample) end)
     end
+    if not self.chime then self.log("BT:NOSOUND " .. tostring(err)) end
 
     local Scene = require("src.scenes." .. App.SCENE .. ".scene")
     self.scene = Scene.new(pc, app_dir)

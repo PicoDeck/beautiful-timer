@@ -41,10 +41,24 @@ local function world(opts)
     pc.fs.appPath = function(n) return "/data/" .. n end
     pc.json = fakes.json()
     if not opts.no_sound then
-        pc.sound = { sample = function()
-            if opts.bad_sample then return nil, "boom" end
-            return { playAt = function(_, ...) w.played[#w.played + 1] = { ... } end }
-        end }
+        w.players = 0
+        pc.sound = {
+            sample = function()
+                if opts.bad_sample then return nil, "boom" end
+                return { wav = true }
+            end,
+            -- The mixer's 8 voices: a 9th player is nil.
+            sampleplayer = function(sample)
+                assert(sample and sample.wav, "a player of the bell")
+                if w.players >= (opts.voices or 8) then return nil, "at most 8 sampleplayers" end
+                w.players = w.players + 1
+                local p = {}
+                function p:setVolume(v) self.vol = v end
+                function p:setRate(r) self.rate = r end
+                function p:play(n) w.played[#w.played + 1] = { self.vol, self.rate, n } end
+                return p
+            end,
+        }
     end
     w.pc = pc
     w.fs = pc.fs
@@ -140,6 +154,19 @@ return {
     T.eq(count(w, "BT:CHIME long"), 1)
     for _ = 1, 100 do world_step(w) end
     T.eq(#w.played, 6)
+    T.eq(w.players, 6, "the pool, made once")
+    T.eq(count(w, "BT:NOSOUND"), 0)
+  end,
+  test_no_free_voice_runs_silently = function()
+    local w = world({ voices = 0 })
+    T.eq(count(w, "BT:NOSOUND"), 1)
+    world_step(w)
+    key(w, { type = "down", button = ENTER })
+    world_step(w)
+    world_step(w, 25 * MIN)
+    T.eq(count(w, "BT:CHIME long"), 1)
+    for _ = 1, 100 do world_step(w) end
+    T.eq(#w.played, 0)
   end,
   test_skip_is_silent_and_needs_two_presses = function()
     local w = world()

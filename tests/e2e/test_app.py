@@ -111,6 +111,10 @@ def test_enter_then_25_minutes_blooms_and_chimes(sim):
     settle(s)
     wait_log(s, r"^BT:EVENT focus_done")
     wait_log(s, r"^BT:CHIME long")
+    settle(s, 80)                       # the phrase rings out on pooled players
+    assert count(s, "BT:NOSOUND") == 0, texts(s)
+    errors = [l["text"] for l in s.get_log_lines() if l.get("src") == "err"]
+    assert not errors, errors
     px = img_of(s).getpixel((106, 126))
     # The top segment of the "0" of 05:00 (short break), teal.
     assert near(px, TEAL), px
