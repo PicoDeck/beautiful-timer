@@ -22,6 +22,12 @@ local function same(a, b)
 end
 
 return {
+  test_config_holds_strings = function()
+    local c = fake{}
+    Settings.save(c, { focus = 30, short = 5, long = 15, on_exit = "pause" })
+    T.eq(c.store.focus_min, "30")
+    same(Settings.load(c), { focus = 30, short = 5, long = 15, on_exit = "pause" })
+  end,
   test_defaults_when_empty = function()
     same(Settings.load(fake{}), { focus = 25, short = 5, long = 15, on_exit = "end" })
   end,

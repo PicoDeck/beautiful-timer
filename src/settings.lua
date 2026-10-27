@@ -28,6 +28,8 @@ function Settings.load(config)
     local s = {}
     for _, row in ipairs(Settings.ROWS) do
         local v = config.get(CONFIG_KEY[row.key])
+        -- picocalc.config holds strings only: "30" is 30 minutes.
+        if row.key ~= "on_exit" then v = tonumber(v) end
         s[row.key] = index_of(row, v) and v or row.default
     end
     return s
@@ -35,7 +37,7 @@ end
 
 function Settings.save(config, s)
     for _, row in ipairs(Settings.ROWS) do
-        config.set(CONFIG_KEY[row.key], s[row.key])
+        config.set(CONFIG_KEY[row.key], tostring(s[row.key]))
     end
     config.save()
 end
