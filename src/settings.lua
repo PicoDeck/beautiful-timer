@@ -30,7 +30,9 @@ function Settings.load(config)
         local v = config.get(CONFIG_KEY[row.key])
         -- picocalc.config holds strings only: "30" is 30 minutes.
         if row.key ~= "on_exit" then v = tonumber(v) end
-        s[row.key] = index_of(row, v) and v or row.default
+        -- Keep the list's own value: a hand-edited "30.0" is the integer 30.
+        local i = index_of(row, v)
+        s[row.key] = i and row.values[i] or row.default
     end
     return s
 end

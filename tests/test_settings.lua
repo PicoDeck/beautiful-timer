@@ -76,6 +76,15 @@ return {
     T.eq(table.concat(o, ","), "3 min,4 min,5 min,6 min,7 min,8 min,10 min,15 min")
     T.eq(sys.calls[2].current, "5 min")
   end,
+  -- A hand-edited "30.0" is 30 minutes, kept as the list's integer 30: a
+  -- float length would break the integer timer.
+  test_loaded_lengths_are_the_lists_integers = function()
+    local s = Settings.load(fake{ focus_min = "30.0", short_min = "5.0", long_min = "1.5e1" })
+    T.eq(s.focus, 30); T.eq(math.type(s.focus), "integer")
+    T.eq(s.short, 5); T.eq(math.type(s.short), "integer")
+    T.eq(s.long, 15); T.eq(math.type(s.long), "integer")
+    T.eq(math.type(Settings.load(fake{}).focus), "integer", "the default too")
+  end,
   test_short_break_4_is_valid = function()
     T.eq(Settings.load(fake{ short_min = 4 }).short, 4)
   end,
