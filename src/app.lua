@@ -101,14 +101,13 @@ function App:advance(now)
     self:handle(self.timer:update(now), now)
 end
 
+-- A failed save is logged and tried again by the next event or the next
+-- periodic save, not every frame.
 function App:save(now)
     self:advance(now)
+    self.last_save = now
     local ok, saved = pcall(self.session.save, self.session, self.timer:snapshot(now))
-    if ok and saved then
-        self.last_save = now
-    else
-        self.log("BT:SAVEFAIL")
-    end
+    if not (ok and saved) then self.log("BT:SAVEFAIL") end
 end
 
 function App:on_change(key, value)

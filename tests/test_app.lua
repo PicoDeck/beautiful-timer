@@ -360,11 +360,18 @@ return {
     w.fs.open = function() return nil end
     world_step(w, 61 * 1000)
     T.eq(count(w, "BT:SAVEFAIL"), 1)
-    world_step(w)                       -- retries on the next frame
+    for _ = 1, 60 do world_step(w) end  -- 2 s: no retry every frame
+    T.eq(count(w, "BT:SAVEFAIL"), 1)
+    world_step(w, 59 * 1000)            -- the next minute's save retries
     T.eq(count(w, "BT:SAVEFAIL"), 2)
+    key(w, { type = "down", button = ENTER })
+    world_step(w)                       -- a pause saves at once
+    T.eq(count(w, "BT:SAVEFAIL"), 3)
     w.fs.open = real
-    world_step(w)
+    key(w, { type = "down", button = ENTER })
+    world_step(w)                       -- and so does the resume
     T.ok(w.fs.files[w.session] ~= nil)
+    T.eq(count(w, "BT:SAVEFAIL"), 3)
   end,
   test_idle_timer_is_reset_regularly = function()
     local w = world()
