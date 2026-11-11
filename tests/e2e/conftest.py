@@ -17,7 +17,7 @@ sys.path.insert(0, str(PICODECK / "tests" / "e2e"))
 from picodeck_simulator import PicodeckSimulator  # noqa: E402
 
 APP, APP_ID = "beautifultimer", "net.picodeck.beautifultimer"
-APP_FILES = ("app.json", "main.lua", "src", "assets", "spleen-5x8.pfn", "LICENSE-spleen.txt")
+APP_FILES = ("app.json", "main.lua", "icon.png", "src", "assets", "spleen-5x8.pfn", "LICENSE-spleen.txt")
 SCENE_FIXTURE = Path(__file__).resolve().parent / "scene_fixture" / "main.lua"
 
 

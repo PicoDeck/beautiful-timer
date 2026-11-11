@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 out="${1:-build/stage}"
-files="app.json main.lua spleen-5x8.pfn LICENSE-spleen.txt"
+files="app.json main.lua icon.png spleen-5x8.pfn LICENSE-spleen.txt"
 dirs="src assets"
 for f in $files $dirs; do
     if [ ! -e "$f" ]; then
