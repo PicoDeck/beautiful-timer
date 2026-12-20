@@ -20,7 +20,7 @@ A Pomodoro timer for [PicoDeck](https://picodeck.net) on the PicoCalc, set in a 
 
 ## Settings
 
-Open the system menu (Sym) while the timer runs:
+Open the system menu (F10) while the timer runs:
 
 - **Focus:** 10 to 90 minutes (default 25)
 - **Short break:** 3 to 15 minutes (default 5)
